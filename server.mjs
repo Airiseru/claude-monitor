@@ -626,7 +626,13 @@ async function handle(req, res) {
     // A finished turn goes out with an up-to-date count of subagents still running, so the page
     // can tell "done" from "waiting on its background subagents".
     if (s && ev.hook_event_name === 'Stop') await countRunningAgents(s).catch(() => {});
-    if (s) { hidden.delete(s.id); refreshSoon(s.id); broadcast(); } // a removed session that's active again comes back
+    if (s) {
+      // A removed session that's active again comes back; one that's just ending (say, ended
+      // and removed from the page) doesn't.
+      if (ev.hook_event_name !== 'SessionEnd') hidden.delete(s.id);
+      refreshSoon(s.id);
+      broadcast();
+    }
     if (pathname === '/permission' && s && ev.hook_event_name === 'PermissionRequest') return holdPermission(ev, res);
     if (s && pending.settle(ev)) broadcast();
     res.writeHead(204).end(); // empty response: never changes what the session does

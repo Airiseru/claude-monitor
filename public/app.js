@@ -147,17 +147,29 @@ async function answer(id, decision) {
 }
 
 // Ask before removing: a modal "are you sure?" that resolves to true only on Remove.
+// Resolves to 'remove' (hide it), 'end' (also stop the Claude Code still running in the
+// monitor's tmux) or null. A hidden session that's still running only comes back on its next
+// event, and one waiting on you has none, so it's offered to end those too.
 function confirmRemove(ids) {
-  const one = ids.length === 1 && sessions.find((s) => s.id === ids[0]);
+  const chosen = sessions.filter((s) => ids.includes(s.id));
+  const one = ids.length === 1 && chosen[0];
+  const running = chosen.filter((s) => s.terminal?.live).length;
   return new Promise((resolve) => {
     const dialog = h('dialog', { class: 'confirm', 'aria-labelledby': 'confirm-title' },
       h('h2', { id: 'confirm-title' }, one ? 'Remove this session from the list?' : `Remove ${ids.length} sessions from the list?`),
       h('p', {}, one ? `“${titleOf(one)}” will be hidden from the monitor.` : 'They will be hidden from the monitor.'),
-      one && LIVE.has(one.status) && h('p', {}, 'It still shows as live. If Claude Code is really still running it, it comes back on its next update.'),
+      one && LIVE.has(one.status) && !running && h('p', {}, 'It still shows as live. If Claude Code is really still running it, it comes back on its next update.'),
+      running > 0 && h('p', {}, one
+        ? 'Claude Code is still running it in the monitor’s terminal. Only removing it leaves it running there, out of sight.'
+        : `${running} of them still run in the monitor’s terminal. Only removing them leaves them running there, out of sight.`),
       h('form', { method: 'dialog', class: 'actions' },
         h('button', { class: 'btn', value: 'cancel', autofocus: true }, 'Cancel'),
-        h('button', { class: 'btn danger', value: 'remove' }, 'Remove')));
-    dialog.addEventListener('close', () => { dialog.remove(); resolve(dialog.returnValue === 'remove'); });
+        h('button', { class: running ? 'btn' : 'btn danger', value: 'remove' }, running ? 'Only remove' : 'Remove'),
+        running > 0 && h('button', { class: 'btn danger', value: 'end' }, 'End and remove')));
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      resolve(['remove', 'end'].includes(dialog.returnValue) ? dialog.returnValue : null);
+    });
     // A click on the backdrop (outside the box) cancels.
     dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close('cancel'); });
     document.body.append(dialog);
@@ -175,11 +187,15 @@ async function setPinned(s, on) {
 }
 
 async function removeSessions(ids) {
-  if (!(await confirmRemove(ids))) return;
+  const how = await confirmRemove(ids);
+  if (!how) return;
+  const running = how === 'end' ? sessions.filter((s) => ids.includes(s.id) && s.terminal?.live).map((s) => s.id) : [];
   if (ids.includes(selectedId)) select(null);
   sessions = sessions.filter((s) => !ids.includes(s.id)); // don't wait for the server to redraw
   render();
+  // Hidden first, so the session doesn't flash back into the list as it ends.
   await post('/api/hide', { ids }).catch(() => {});
+  await Promise.all(running.map((id) => post(`/api/sessions/${encodeURIComponent(id)}/end`).catch(() => {})));
 }
 
 const goToWarp = () => post('/api/focus-warp').catch(() => {});

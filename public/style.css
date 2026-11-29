@@ -535,7 +535,7 @@ textarea.input, .composer textarea { resize: vertical; }
 .confirm::backdrop { background: rgba(0, 0, 0, .35); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .confirm h2 { font-size: 15px; margin: 0 0 6px; }
 .confirm p { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
-.confirm .actions { display: flex; justify-content: flex-end; gap: 8px; }
+.confirm .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .btn.danger { background: var(--ctx-high); border-color: var(--ctx-high); color: #fff; }
 .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 28px; }
 .insights h2 { font-size: 13px; margin: 0 0 2px; }

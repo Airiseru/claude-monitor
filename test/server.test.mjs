@@ -355,6 +355,8 @@ test('a removed session stays removed across a restart and comes back on new act
   await stopServer();
   await startServer();
   assert.equal(await sessionNow(), undefined, 'still removed after restart');
+  await hook({ hook_event_name: 'SessionEnd', cwd: work });
+  assert.equal(await sessionNow(), undefined, 'ending doesn’t bring it back');
   await hook({ hook_event_name: 'UserPromptSubmit', prompt: 'Back again', cwd: work });
   assert.equal((await sessionNow())?.status, 'working');
 });
